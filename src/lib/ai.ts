@@ -109,7 +109,7 @@ function friendlyError(e: unknown): Error {
 
 /** In the local app, use the server only when it has a key; otherwise fall back to the browser. */
 let serverReady: Promise<boolean> | null = null
-function useServer(): Promise<boolean> {
+function serverHasKey(): Promise<boolean> {
   if (STATIC_MODE) return Promise.resolve(false)
   serverReady ??= fetch('/api/ai', {
     method: 'POST',
@@ -123,7 +123,7 @@ function useServer(): Promise<boolean> {
 }
 
 async function post<T>(body: unknown): Promise<T> {
-  if (!(await useServer())) {
+  if (!(await serverHasKey())) {
     try {
       const handle = await browserHandler()
       return (await handle(body)) as T
