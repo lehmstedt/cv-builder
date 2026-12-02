@@ -1,5 +1,5 @@
 import type { CV } from '../types'
-import { SECTION_DEFAULTS } from '../lib/model'
+import { SECTION_TITLES } from '../lib/i18n'
 import type { FitInfo } from './Preview'
 
 type Level = 'ok' | 'warn' | 'info'
@@ -10,7 +10,8 @@ interface Check {
 
 const STANDARD_HEADINGS = new Set(
   [
-    ...Object.values(SECTION_DEFAULTS).map((d) => d.title),
+    ...Object.values(SECTION_TITLES.en),
+    ...Object.values(SECTION_TITLES.fr),
     'Professional Experience',
     'Work Experience',
     'Employment History',
@@ -48,6 +49,7 @@ export function atsChecks(cv: CV, fit: FitInfo | null): Check[] {
   const out: Check[] = []
   const p = cv.profile
   const visible = cv.sections.filter((s) => !s.hidden)
+  const titles = SECTION_TITLES[cv.settings.language ?? 'en']
 
   out.push({
     level: 'ok',
@@ -66,7 +68,7 @@ export function atsChecks(cv: CV, fit: FitInfo | null): Check[] {
     if (!STANDARD_HEADINGS.has(s.title.trim().toLowerCase()))
       out.push({
         level: 'warn',
-        text: `Heading "${s.title}" is non-standard. ATS look for headings like "${SECTION_DEFAULTS[s.kind].title}".`,
+        text: `Heading "${s.title}" is non-standard. ATS look for headings like "${titles[s.kind]}".`,
       })
   }
 

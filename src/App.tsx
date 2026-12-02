@@ -7,6 +7,9 @@ import { DesignPanel } from './components/DesignPanel'
 import { AtsPanel, atsChecks } from './components/AtsPanel'
 import { ImportDialog } from './components/ImportDialog'
 import { FixAllDialog } from './components/FixAllDialog'
+import { TranslateDialog } from './components/TranslateDialog'
+import { CvLanguageContext } from './components/AiTextField'
+import { LANG_NAMES, dominantLang, foreignItems, localizeCV, type Lang } from './lib/i18n'
 import { mergeImport } from './lib/merge'
 import { STATIC_MODE, ai, getBrowserKey, setBrowserKey } from './lib/ai'
 import { sampleCV } from './sample'
@@ -16,7 +19,10 @@ type Tab = 'content' | 'design' | 'ats'
 
 export default function App() {
   const store = useCvStore()
-  const { cv, source, update, replace } = store
+  const { cv, source, update, replace, lang } = store
+  const [translate, setTranslate] = useState<{ target: Lang; mode: 'new' | 'fix' } | null>(null)
+  const other: Lang = lang === 'en' ? 'fr' : 'en'
+  const languageName = lang === 'en' ? 'English' : 'French'
   const [tab, setTab] = useState<Tab>('content')
   const [fit, setFit] = useState<FitInfo | null>(null)
   const [target, setTarget] = useState<EditorTarget | null>(null)
@@ -126,12 +132,33 @@ export default function App() {
     }
   }
 
+  const mixed = foreignItems(cv, lang)
   const warnings = atsChecks(cv, fit).filter((c) => c.level === 'warn').length
 
   return (
     <div className="app print-reset">
       <header className="topbar no-print">
-        <div className="brand">CV Builder</div>
+        <div className="brand-wrap">
+          <div className="brand">CV Builder</div>
+          <div className="segmented lang-switch" role="group" aria-label="CV language">
+            {(['en', 'fr'] as Lang[]).map((l) => (
+              <button
+                key={l}
+                type="button"
+                className={lang === l ? 'on' : ''}
+                title={store.versions.includes(l) ? `${LANG_NAMES[l]} version` : `Create the ${LANG_NAMES[l]} version`}
+                onClick={() => {
+                  if (l === lang) return
+                  if (store.versions.includes(l)) store.switchTo(l)
+                  else setTranslate({ target: l, mode: 'new' })
+                }}
+              >
+                {l.toUpperCase()}
+                {!store.versions.includes(l) && <span className="plus"> +</span>}
+              </button>
+            ))}
+          </div>
+        </div>
         <div className="topbar-actions">
           <button type="button" onClick={() => setDialog('import')}>
             ⇪ Import LinkedIn
@@ -171,6 +198,14 @@ export default function App() {
               >
                 Load example CV
               </button>
+              {store.versions.length > 1 && (
+                <button
+                  type="button"
+                  onClick={() => confirm(`Delete the ${LANG_NAMES[lang]} version of your CV?`) && store.deleteVersion(lang)}
+                >
+                  Delete the {LANG_NAMES[lang]} version
+                </button>
+              )}
             </div>
           </details>
           <input ref={fileRef} type="file" accept=".json" hidden onChange={(e) => openJson(e.target.files?.[0])} />
@@ -212,7 +247,11 @@ export default function App() {
             </div>
           )}
           <div className="sidebar-body">
-            {tab === 'content' && <Editor cv={cv} source={source} update={update} aiEnabled={aiEnabled} target={target} />}
+            {tab === 'content' && (
+              <CvLanguageContext.Provider value={languageName}>
+                <Editor cv={cv} source={source} update={update} aiEnabled={aiEnabled} target={target} />
+              </CvLanguageContext.Provider>
+            )}
             {tab === 'design' && <DesignPanel cv={cv} fit={fit} setSettings={setSettings} />}
             {tab === 'ats' && <AtsPanel cv={cv} fit={fit} />}
           </div>
@@ -233,6 +272,26 @@ export default function App() {
               </span>
             )}
             <span className="hint">This preview is exactly what the PDF will look like.</span>
+            {mixed.length > 0 && (
+              <span className="mixed">
+                {mixed.length} part{mixed.length > 1 ? 's are' : ' is'} not in {LANG_NAMES[lang]}.
+                <button type="button" className="chip" onClick={() => setTranslate({ target: lang, mode: 'fix' })}>
+                  Translate to {LANG_NAMES[lang]}
+                </button>
+                {dominantLang(cv) === other && !store.versions.includes(other) && (
+                  <button
+                    type="button"
+                    className="chip"
+                    onClick={() => {
+                      store.setVersion(other, localizeCV(cv, other), source)
+                      store.deleteVersion(lang)
+                    }}
+                  >
+                    It's mostly {LANG_NAMES[other]}: make this the {LANG_NAMES[other]} version
+                  </button>
+                )}
+              </span>
+            )}
           </div>
           <Preview
             cv={cv}
@@ -253,7 +312,9 @@ export default function App() {
           aiEnabled={aiEnabled}
           onClose={() => setDialog(null)}
           onImport={(next, mode) => {
-            replace(mode === 'merge' ? mergeImport(cv, source, next) : { ...next, settings: cv.settings }, next)
+            // Headings, dates and language levels follow this version's language.
+            const imported = localizeCV({ ...next, settings: cv.settings }, lang)
+            replace(mode === 'merge' ? mergeImport(cv, source, imported) : imported, imported)
             setDialog(null)
             setTab('content')
           }}
@@ -269,7 +330,24 @@ export default function App() {
           }}
         />
       )}
-      {dialog === 'fix' && <FixAllDialog cv={cv} onApply={(fn) => update(fn)} onClose={() => setDialog(null)} />}
+      {dialog === 'fix' && (
+        <FixAllDialog cv={cv} language={languageName} onApply={(fn) => update(fn)} onClose={() => setDialog(null)} />
+      )}
+      {translate && (
+        <TranslateDialog
+          cv={cv}
+          target={translate.target}
+          mode={translate.mode}
+          aiEnabled={aiEnabled}
+          onAddKey={STATIC_MODE ? () => setKeyDialog(true) : undefined}
+          onClose={() => setTranslate(null)}
+          onDone={(next) => {
+            if (translate.mode === 'new') store.setVersion(translate.target, next, source)
+            else update(() => next)
+            setTranslate(null)
+          }}
+        />
+      )}
     </div>
   )
 }

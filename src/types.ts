@@ -68,6 +68,8 @@ export interface Settings {
   accent: string
   pageSize: PageSize
   maxPages: number
+  /** Language the CV is written in (headings, dates, AI wording). */
+  language?: 'en' | 'fr'
 }
 
 export interface CV {

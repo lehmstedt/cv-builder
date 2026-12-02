@@ -118,8 +118,8 @@ export function dateValue(d: string): number {
   return parseInt(year[0], 10) * 100 + month
 }
 
-export function formatRange(e: Pick<Entry, 'start' | 'end' | 'current'>): string {
-  const end = e.current ? 'Present' : e.end
+export function formatRange(e: Pick<Entry, 'start' | 'end' | 'current'>, lang: 'en' | 'fr' = 'en'): string {
+  const end = e.current ? (lang === 'fr' ? 'Aujourd’hui' : 'Present') : e.end
   if (e.start && end) return e.start === end ? e.start : `${e.start} – ${end}`
   return e.start || end || ''
 }

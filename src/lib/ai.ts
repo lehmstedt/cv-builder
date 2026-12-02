@@ -6,6 +6,7 @@ export interface FieldContext {
   kind: string
   current?: boolean
   label?: string
+  language?: string
 }
 
 /**
@@ -89,6 +90,8 @@ export const ai = {
     post<{ text: string }>({ task: 'rephrase', text, instruction, context }),
   fixAll: (items: { id: string; text: string; context: FieldContext }[]) =>
     post<{ changes: { id: string; text: string; reason: string }[] }>({ task: 'fixAll', items }),
+  translate: (items: { id: string; text: string }[], language: string) =>
+    post<{ items: { id: string; text: string }[] }>({ task: 'translate', items, language }),
   structure: (text: string) => post<StructuredProfile>({ task: 'structure', text }),
 }
 

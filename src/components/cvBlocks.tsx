@@ -18,9 +18,10 @@ export interface CvBlock {
  */
 export function buildBlocks(cv: CV): CvBlock[] {
   const blocks: CvBlock[] = [headerBlock(cv)]
+  const lang = cv.settings.language ?? 'en'
   for (const s of cv.sections) {
     if (s.hidden) continue
-    const content = sectionBlocks(s)
+    const content = sectionBlocks(s, lang)
     if (content.length === 0) continue
     blocks.push({
       key: `${s.id}:title`,
@@ -59,7 +60,7 @@ function headerBlock(cv: CV): CvBlock {
   }
 }
 
-function sectionBlocks(s: Section): CvBlock[] {
+function sectionBlocks(s: Section, lang: 'en' | 'fr'): CvBlock[] {
   const target = { sectionId: s.id }
   if (s.layout === 'text') {
     return descriptionLines(s.text).map((l, i) => ({
@@ -102,7 +103,7 @@ function sectionBlocks(s: Section): CvBlock[] {
       target: t,
       node: (
         <div className="cv-entry">
-          <EntryHead e={e} />
+          <EntryHead e={e} lang={lang} />
           {lines[0] && <Line bullet={lines[0].bullet} text={lines[0].text} />}
         </div>
       ),
@@ -114,8 +115,8 @@ function sectionBlocks(s: Section): CvBlock[] {
   return out
 }
 
-function EntryHead({ e }: { e: Entry }) {
-  const range = formatRange(e)
+function EntryHead({ e, lang }: { e: Entry; lang: 'en' | 'fr' }) {
+  const range = formatRange(e, lang)
   const main = e.title || e.organization
   const sub = e.title ? e.organization : ''
   return (

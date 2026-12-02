@@ -54,11 +54,12 @@ function collect(cv: CV): Item[] {
 
 interface Props {
   cv: CV
+  language?: string
   onApply: (fn: (cv: CV) => CV) => void
   onClose: () => void
 }
 
-export function FixAllDialog({ cv, onApply, onClose }: Props) {
+export function FixAllDialog({ cv, language, onApply, onClose }: Props) {
   const [items] = useState(() => collect(cv))
   const [changes, setChanges] = useState<{ id: string; text: string; reason: string }[] | null>(null)
   const [accepted, setAccepted] = useState<Set<string>>(new Set())
@@ -66,7 +67,7 @@ export function FixAllDialog({ cv, onApply, onClose }: Props) {
 
   useEffect(() => {
     let alive = true
-    ai.fixAll(items.map(({ id, text, context }) => ({ id, text, context })))
+    ai.fixAll(items.map(({ id, text, context }) => ({ id, text, context: { ...context, language } })))
       .then((r) => {
         if (!alive) return
         setChanges(r.changes)

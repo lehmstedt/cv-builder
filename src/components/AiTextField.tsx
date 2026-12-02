@@ -1,5 +1,8 @@
-import { useState } from 'react'
+import { createContext, useContext, useState } from 'react'
 import { ai, type FieldContext } from '../lib/ai'
+
+/** Language of the CV version being edited, e.g. "English"; given to the AI so it never mixes languages. */
+export const CvLanguageContext = createContext<string | undefined>(undefined)
 
 const REPHRASE_PRESETS = [
   { label: 'Fix grammar & tense only', value: '' },
@@ -21,7 +24,9 @@ interface Props {
   sourceValue?: string
 }
 
-export function AiTextField({ label, value, onChange, multiline, placeholder, context, aiEnabled, sourceValue }: Props) {
+export function AiTextField({ label, value, onChange, multiline, placeholder, context: ctx, aiEnabled, sourceValue }: Props) {
+  const language = useContext(CvLanguageContext)
+  const context = { ...ctx, language }
   const [busy, setBusy] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [suggestion, setSuggestion] = useState<string | null>(null)

@@ -726,3 +726,25 @@ code {
   margin-left: 10px;
   font-weight: 500;
 }
+.brand-wrap {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.lang-switch button {
+  padding: 4px 10px;
+  font-weight: 600;
+  font-size: 12px;
+}
+.lang-switch .plus {
+  color: var(--ui-muted);
+  font-weight: 400;
+}
+.preview-status .mixed {
+  flex-basis: 100%;
+  color: var(--ui-warn);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}

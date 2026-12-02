@@ -7,6 +7,7 @@ Build a clean, ATS-friendly CV from your LinkedIn profile, keep it within a page
 - **What you see is what you export.** The preview is made of real pages, and the PDF is printed from those exact pages.
 - **Easy editing.** Click anything in the preview to jump to it. Drag ⠿ to reorder sections, items and skills. Hide items without deleting them. Undo/redo.
 - **AI proofreading and rephrasing** (Claude): fix grammar, spelling and tense (present tense for ongoing roles, past tense for finished ones) per field or for the whole CV with a reviewable diff, and rephrase (more concise, more impactful, more formal, bullets, or your own instruction). It never invents facts.
+- **English and French versions.** Switch EN / FR in the top bar: each language is its own CV, so they never mix. The other version is created by translating the current one with AI (headings, dates and language levels are converted without AI). If an import mixes both languages, the app flags the parts in the wrong language and offers to translate them.
 - **Ready-made styles.** Modern, Classic, Compact, Elegant and Minimal, with accent colours. A4 or US Letter.
 - **ATS-friendly.** Single column in reading order, real selectable text, standard headings, no images or tables; an "ATS check" tab flags missing contact details, non-standard headings, missing dates and emojis.
 

@@ -28,7 +28,7 @@ export function configureAi(c: AiConfig) {
 
 const STYLE_RULES = `You edit text for a CV (résumé).
 Rules:
-- Keep the author's language (if the text is French, answer in French, etc.).
+- Write in the CV language given below (or, if none is given, keep the author's language). Never mix languages.
 - Never invent facts, numbers, employers, tools or achievements. Only rephrase what is there.
 - Tense: ongoing roles and the summary use present tense; finished roles use past tense. Bullet points start with an action verb and drop the personal pronoun ("Led…", not "I led…").
 - Keep line structure: if the input has one bullet per line starting with "- ", return the same format with one bullet per line.
@@ -40,10 +40,13 @@ interface FieldContext {
   /** For roles: is it ongoing? */
   current?: boolean
   label?: string
+  /** e.g. "English" or "French": the language of this CV version */
+  language?: string
 }
 
 function contextLine(c: FieldContext) {
   const parts = [`Field: ${c.label || c.kind}.`]
+  if (c.language) parts.push(`CV language: ${c.language}.`)
   if (c.current === true) parts.push('This role is ongoing (use present tense).')
   if (c.current === false && ['experience', 'volunteering', 'projects'].includes(c.kind))
     parts.push('This role has ended (use past tense).')
@@ -163,6 +166,45 @@ export async function structureProfile(text: string) {
   )
 }
 
+const TranslateResult = z.object({
+  items: z.array(z.object({ id: z.string(), text: z.string() })),
+})
+
+export async function translate(items: { id: string; text: string }[], language: string) {
+  // Long CVs are translated in parallel chunks: faster, and each answer stays small.
+  const chunks: { id: string; text: string }[][] = [[]]
+  let size = 0
+  for (const i of items) {
+    if (size > 5000 && chunks[chunks.length - 1].length) {
+      chunks.push([])
+      size = 0
+    }
+    chunks[chunks.length - 1].push(i)
+    size += i.text.length
+  }
+  const results = await Promise.all(chunks.map((c) => translateChunk(c, language)))
+  return { items: results.flatMap((r) => r.items) }
+}
+
+async function translateChunk(items: { id: string; text: string }[], language: string) {
+  const body = items.map((i) => `<item id="${i.id}">\n${i.text}\n</item>`).join('\n')
+  const res = await call(
+    TranslateResult,
+    `You translate CVs (résumés) professionally into ${language}.
+Rules:
+- Return every item, with the same id, fully in ${language}. If an item is already in ${language}, return it unchanged.
+- Use the wording a recruiter in that language expects: natural job titles (e.g. "Concepteur logiciel" → "Software Designer", "Senior Software Developer" → "Développeur logiciel senior"), standard CV phrasing, action verbs.
+- Keep product names, company names, technologies and acronyms (React, EF Core, TDD, BI...) as they are.
+- Keep facts, numbers and line structure exactly; keep one "- " bullet per line where the source has bullets.
+- Fix grammar and tense while translating (finished roles in past tense; ongoing roles in present tense; in French, bullets may use infinitives or nouns consistently).
+- Plain text only, no emojis, no markdown other than "- " bullets.`,
+    `Translate these items into ${language}:\n\n${body}`,
+    'medium',
+  )
+  const ids = new Set(items.map((i) => i.id))
+  return { items: res.items.filter((i) => ids.has(i.id)) }
+}
+
 /** Request router shared by the dev server and the production server. */
 export async function handleAiRequest(body: unknown): Promise<unknown> {
   const b = body as { task?: string } & Record<string, unknown>
@@ -175,6 +217,8 @@ export async function handleAiRequest(body: unknown): Promise<unknown> {
       return rephraseText(String(b.text ?? ''), String(b.instruction ?? ''), (b.context ?? { kind: 'text' }) as FieldContext)
     case 'fixAll':
       return fixAll((b.items ?? []) as { id: string; text: string; context: FieldContext }[])
+    case 'translate':
+      return translate((b.items ?? []) as { id: string; text: string }[], String(b.language ?? 'English'))
     case 'structure':
       return structureProfile(String(b.text ?? ''))
     default:

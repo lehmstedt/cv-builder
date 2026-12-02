@@ -21,6 +21,7 @@ import type { CV, Entry, Profile, Section, SectionKind, Tag } from '../types'
 import { SECTION_DEFAULTS, formatRange, newEntry, newSection, newTag } from '../lib/model'
 import { sourceSection } from '../lib/merge'
 import { AiTextField } from './AiTextField'
+import { SECTION_TITLES } from '../lib/i18n'
 
 type Update = (fn: (cv: CV) => CV, coalesceKey?: string) => void
 
@@ -136,7 +137,7 @@ export function Editor({ cv, source, update, aiEnabled, target }: Props) {
           onChange={(e) => {
             const kind = e.target.value as SectionKind
             if (!kind) return
-            const s = newSection(kind)
+            const s = { ...newSection(kind), title: SECTION_TITLES[cv.settings.language ?? 'en'][kind] }
             update((cv) => ({ ...cv, sections: [...cv.sections, s] }))
             toggle(s.id, true)
           }}
@@ -144,7 +145,7 @@ export function Editor({ cv, source, update, aiEnabled, target }: Props) {
           <option value="">+ Add a section…</option>
           {missingKinds.map((k) => (
             <option key={k} value={k}>
-              {k === 'custom' ? 'Custom section' : SECTION_DEFAULTS[k].title}
+              {k === 'custom' ? 'Custom section' : SECTION_TITLES[cv.settings.language ?? 'en'][k]}
             </option>
           ))}
         </select>
