@@ -771,3 +771,25 @@ code {
 .compact-toggle {
   margin: 4px 0 8px;
 }
+.ats-body {
+  flex: 1;
+  min-width: 0;
+}
+.ats-fixes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 6px;
+}
+.ats-field {
+  display: flex;
+  gap: 6px;
+  flex: 1;
+}
+.ats-field input {
+  flex: 1;
+  min-width: 0;
+}
+.ats-fixall {
+  margin-left: 10px;
+}

@@ -251,7 +251,19 @@ export default function App() {
               </CvLanguageContext.Provider>
             )}
             {tab === 'design' && <DesignPanel cv={cv} fit={fit} setSettings={setSettings} />}
-            {tab === 'ats' && <AtsPanel cv={cv} fit={fit} />}
+            {tab === 'ats' && (
+              <AtsPanel
+                cv={cv}
+                fit={fit}
+                update={(fn) => update(fn)}
+                onEdit={(t) => {
+                  setTab('content')
+                  setTarget({ ...t })
+                }}
+                onTrim={() => setTrimming(true)}
+                onProofread={aiEnabled ? () => setDialog('fix') : undefined}
+              />
+            )}
           </div>
         </aside>
 
