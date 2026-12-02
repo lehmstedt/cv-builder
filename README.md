@@ -27,7 +27,17 @@ The API key stays on the local server (`/api/ai`); the browser never sees it. Se
 
 ## Online version (GitHub Pages)
 
-Every push to `main` deploys to https://lehmstedt.github.io/cv-builder/ (see `.github/workflows/pages.yml`). Pages only hosts static files, so there the AI features call Claude directly from your browser with your own Anthropic API key: click **AI key** in the top bar. The key is stored only in that browser's localStorage and sent only to api.anthropic.com. Everything else (import, editing, PDF export) needs no key.
+Every push to `main` deploys to https://lehmstedt.github.io/cv-builder/ (see `.github/workflows/pages.yml`).
+
+## AI without an API key
+
+AI features work in three ways, picked automatically:
+
+1. **Copy & paste with your Claude chat (default, no key).** Each AI action shows a ready-made request: click **Copy & open Claude**, paste it into a new chat on claude.ai, then paste Claude's answer back and click **Apply**. The answer goes through the same review as the automatic modes. This uses your Claude subscription.
+2. **Your own API key in the browser** (optional): **AI key** in the top bar. Stored only in that browser, sent only to api.anthropic.com, billed to your API account.
+3. **Local server key**: run the app locally with `ANTHROPIC_API_KEY` set.
+
+Import, editing and PDF export never need AI.
 
 ## Getting your LinkedIn data
 

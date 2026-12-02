@@ -748,3 +748,23 @@ code {
   gap: 8px;
   flex-wrap: wrap;
 }
+.notice.info {
+  background: color-mix(in srgb, var(--ui-primary) 8%, white);
+}
+.manual-ai {
+  z-index: 60;
+}
+.manual-steps {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.manual-steps .row {
+  display: flex;
+  gap: 8px;
+  margin: 8px 0 4px;
+}
+.manual-steps textarea {
+  margin-top: 6px;
+  font-size: 12px;
+}

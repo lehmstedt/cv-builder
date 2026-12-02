@@ -9,6 +9,7 @@ import { ImportDialog } from './components/ImportDialog'
 import { FixAllDialog } from './components/FixAllDialog'
 import { TranslateDialog } from './components/TranslateDialog'
 import { CvLanguageContext } from './components/AiTextField'
+import { ManualAiDialog } from './components/ManualAiDialog'
 import { LANG_NAMES, dominantLang, foreignItems, localizeCV, type Lang } from './lib/i18n'
 import { mergeImport } from './lib/merge'
 import { STATIC_MODE, ai, getBrowserKey, setBrowserKey } from './lib/ai'
@@ -27,7 +28,7 @@ export default function App() {
   const [fit, setFit] = useState<FitInfo | null>(null)
   const [target, setTarget] = useState<EditorTarget | null>(null)
   const [dialog, setDialog] = useState<'import' | 'fix' | null>(null)
-  const [aiState, setAiState] = useState<{ configured: boolean; model?: string } | null>(null)
+  const [aiState, setAiState] = useState<{ configured: boolean; model?: string; manual?: boolean } | null>(null)
   const [zoom, setZoom] = useState(0.8)
   const [trimming, setTrimming] = useState(false)
   const paneRef = useRef<HTMLDivElement>(null)
@@ -42,7 +43,8 @@ export default function App() {
   useEffect(() => {
     refreshAi()
   }, [])
-  const aiEnabled = !!aiState?.configured
+  const aiEnabled = !!aiState?.configured || !!aiState?.manual
+  const manualAi = !!aiState?.manual && !aiState?.configured
 
   // Fit the page preview to the pane width.
   useEffect(() => {
@@ -171,7 +173,7 @@ export default function App() {
           >
             ✓ Proofread all
           </button>
-          {STATIC_MODE && (
+          {(STATIC_MODE || manualAi) && (
             <button type="button" onClick={() => setKeyDialog(true)} title="Your Anthropic API key for AI features">
               ⚿ AI key
             </button>
@@ -228,22 +230,14 @@ export default function App() {
               ATS check {warnings > 0 && <span className="badge">{warnings}</span>}
             </button>
           </nav>
-          {aiState && !aiEnabled && tab === 'content' && (
-            <div className="notice">
-              {STATIC_MODE ? (
-                <>
-                  AI proofreading and rephrasing are off.{' '}
-                  <button type="button" className="link" onClick={() => setKeyDialog(true)}>
-                    Add your Anthropic API key
-                  </button>{' '}
-                  to turn them on.
-                </>
-              ) : (
-                <>
-                  AI proofreading and rephrasing are off. Start the app with <code>ANTHROPIC_API_KEY</code> set to turn them
-                  on.
-                </>
-              )}
+          {manualAi && tab === 'content' && (
+            <div className="notice info">
+              AI features work with your Claude subscription: each request shows a quick copy &amp; paste step with your Claude
+              chat.{' '}
+              <button type="button" className="link" onClick={() => setKeyDialog(true)}>
+                Add an API key
+              </button>{' '}
+              to make it automatic (optional, billed separately).
             </div>
           )}
           <div className="sidebar-body">
@@ -333,6 +327,7 @@ export default function App() {
       {dialog === 'fix' && (
         <FixAllDialog cv={cv} language={languageName} onApply={(fn) => update(fn)} onClose={() => setDialog(null)} />
       )}
+      <ManualAiDialog />
       {translate && (
         <TranslateDialog
           cv={cv}
@@ -366,9 +361,10 @@ function KeyDialog({ onClose, onSave }: { onClose: () => void; onSave: (key: str
       >
         <h2>Anthropic API key</h2>
         <p className="hint">
-          AI proofreading, rephrasing and profile-text import call Claude directly from your browser with your own key. The
-          key is stored only in this browser and sent only to api.anthropic.com. Create one at console.anthropic.com → API
-          keys. Usage is billed to your Anthropic account.
+          Optional. Without a key, AI requests go through your own Claude chat by copy &amp; paste. With a key, they run
+          automatically from your browser; the key is stored only in this browser and sent only to api.anthropic.com. Create
+          one at console.anthropic.com → API keys; usage is billed to your Anthropic API account, separately from a Claude
+          subscription.
         </p>
         <input type="password" value={key} onChange={(e) => setKey(e.target.value)} placeholder="sk-ant-…" autoFocus />
         <div className="modal-actions">

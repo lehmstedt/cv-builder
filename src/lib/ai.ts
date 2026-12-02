@@ -10,8 +10,11 @@ export interface FieldContext {
 }
 
 /**
- * On GitHub Pages there is no server, so the app calls Claude straight from
- * the browser with the user's own API key, kept only in this browser.
+ * Three ways to reach Claude:
+ * - local server with ANTHROPIC_API_KEY (npm run dev / npm start),
+ * - the user's own API key, called from the browser (GitHub Pages),
+ * - no key at all: copy-and-paste mode, where the user runs each prompt in
+ *   their own Claude chat (claude.ai) and pastes the answer back.
  */
 export const STATIC_MODE = import.meta.env.VITE_STATIC === 'true'
 const KEY_STORAGE = 'cv-builder:anthropic-api-key'
@@ -33,17 +36,65 @@ export function setBrowserKey(key: string) {
   browserCore = null
 }
 
+// ---------- copy-and-paste bridge (rendered by ManualAiDialog) ----------
+
+export interface ManualRequest {
+  prompt: string
+  validate: (reply: string) => { ok: true; value: unknown } | { ok: false; error: string }
+  resolve: (value: unknown) => void
+  reject: (e: Error) => void
+}
+let manualListener: ((r: ManualRequest | null) => void) | null = null
+export function onManualRequest(fn: (r: ManualRequest | null) => void) {
+  manualListener = fn
+  return () => {
+    if (manualListener === fn) manualListener = null
+  }
+}
+function runManually(prompt: string, validate: ManualRequest['validate']): Promise<unknown> {
+  return new Promise((resolve, reject) => {
+    if (!manualListener) return reject(new Error('Copy-and-paste mode is not available.'))
+    const done = () => manualListener?.(null)
+    manualListener({
+      prompt,
+      validate,
+      resolve: (v) => {
+        done()
+        resolve(v)
+      },
+      reject: (e) => {
+        done()
+        reject(e)
+      },
+    })
+  })
+}
+
+// ---------- in-browser handler (API key or copy-and-paste) ----------
+
 let browserCore: Promise<(body: unknown) => Promise<unknown>> | null = null
 function browserHandler() {
   browserCore ??= (async () => {
-    const [{ default: Anthropic }, core] = await Promise.all([import('@anthropic-ai/sdk'), import('./aiCore')])
+    const core = await import('./aiCore')
     const key = getBrowserKey()
-    let client: InstanceType<typeof Anthropic> | null = null
-    core.configureAi({
-      client: () => (client ??= new Anthropic({ apiKey: key, dangerouslyAllowBrowser: true })),
-      model: 'claude-opus-5-5',
-      configured: () => !!key,
-    })
+    if (key) {
+      const { default: Anthropic } = await import('@anthropic-ai/sdk')
+      let client: InstanceType<typeof Anthropic> | null = null
+      core.configureAi({
+        client: () => (client ??= new Anthropic({ apiKey: key, dangerouslyAllowBrowser: true })),
+        model: 'claude-opus-5-5',
+        configured: () => true,
+      })
+    } else {
+      core.configureAi({
+        client: () => {
+          throw new Error('No API key')
+        },
+        model: 'claude-opus-5-5',
+        configured: () => false,
+        manual: runManually,
+      })
+    }
     return core.handleAiRequest
   })()
   return browserCore
@@ -56,8 +107,23 @@ function friendlyError(e: unknown): Error {
   return e instanceof Error ? e : new Error(String(e))
 }
 
+/** In the local app, use the server only when it has a key; otherwise fall back to the browser. */
+let serverReady: Promise<boolean> | null = null
+function useServer(): Promise<boolean> {
+  if (STATIC_MODE) return Promise.resolve(false)
+  serverReady ??= fetch('/api/ai', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ task: 'status' }),
+  })
+    .then((r) => (r.ok ? r.json() : { configured: false }))
+    .then((d: { configured?: boolean }) => !!d.configured)
+    .catch(() => false)
+  return serverReady
+}
+
 async function post<T>(body: unknown): Promise<T> {
-  if (STATIC_MODE) {
+  if (!(await useServer())) {
     try {
       const handle = await browserHandler()
       return (await handle(body)) as T
@@ -74,17 +140,17 @@ async function post<T>(body: unknown): Promise<T> {
   try {
     data = await res.json()
   } catch {
-    // non-JSON (e.g. static hosting without the API)
+    // non-JSON
   }
   if (!res.ok || data == null) {
     const msg = (data as { error?: string } | null)?.error
-    throw new Error(msg || `AI service unavailable (HTTP ${res.status}). Run the app with "npm run dev" or "npm start".`)
+    throw new Error(msg || `AI service unavailable (HTTP ${res.status}).`)
   }
   return data as T
 }
 
 export const ai = {
-  status: () => post<{ configured: boolean; model: string }>({ task: 'status' }),
+  status: () => post<{ configured: boolean; model: string; manual?: boolean }>({ task: 'status' }),
   fix: (text: string, context: FieldContext) => post<{ text: string }>({ task: 'fix', text, context }),
   rephrase: (text: string, instruction: string, context: FieldContext) =>
     post<{ text: string }>({ task: 'rephrase', text, instruction, context }),

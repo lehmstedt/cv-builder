@@ -8,10 +8,22 @@ import { z } from 'zod'
  * GitHub Pages build (the user's own key, called directly from the browser).
  */
 
+/**
+ * Copy-and-paste mode: instead of calling the API, the prompt is handed to
+ * the user, who runs it in their own Claude chat and pastes the answer back.
+ * `validate` checks a pasted answer; the promise resolves with the valid value.
+ */
+export type ManualRunner = (
+  prompt: string,
+  validate: (reply: string) => { ok: true; value: unknown } | { ok: false; error: string },
+) => Promise<unknown>
+
 export interface AiConfig {
   client: () => Anthropic
   model: string
   configured: () => boolean
+  /** When set, prompts go through the user's own Claude chat instead of the API. */
+  manual?: ManualRunner
 }
 
 let config: AiConfig = {
@@ -55,7 +67,41 @@ function contextLine(c: FieldContext) {
 
 const TextResult = z.object({ text: z.string() })
 
+/** Pulls the JSON object out of a pasted chat reply (with or without a code fence). */
+export function extractJson(reply: string): unknown {
+  const fenced = reply.match(/```(?:json)?\s*([\s\S]*?)```/)
+  const body = fenced ? fenced[1] : reply
+  const start = body.indexOf('{')
+  const end = body.lastIndexOf('}')
+  if (start < 0 || end < start) throw new Error('No JSON found in the pasted answer.')
+  return JSON.parse(body.slice(start, end + 1))
+}
+
+export function manualPrompt(schema: z.ZodType, system: string, user: string): string {
+  const jsonSchema = JSON.stringify(z.toJSONSchema(schema), null, 1)
+  return `${system}
+
+${user}
+
+Answer with ONE JSON code block only (no explanation before or after), matching this JSON Schema:
+\`\`\`json
+${jsonSchema}
+\`\`\``
+}
+
 async function call<T extends z.ZodType>(schema: T, system: string, user: string, effort: 'low' | 'medium') {
+  if (config.manual) {
+    const value = await config.manual(manualPrompt(schema, system, user), (reply) => {
+      try {
+        const parsed = schema.safeParse(extractJson(reply))
+        if (parsed.success) return { ok: true, value: parsed.data }
+        return { ok: false, error: 'The pasted answer does not have the expected shape. Paste Claude’s whole answer.' }
+      } catch (e) {
+        return { ok: false, error: e instanceof Error ? e.message : String(e) }
+      }
+    })
+    return value as z.infer<T>
+  }
   const res = await config.client().beta.messages.parse({
     model: config.model,
     max_tokens: 16000,
@@ -172,10 +218,11 @@ const TranslateResult = z.object({
 
 export async function translate(items: { id: string; text: string }[], language: string) {
   // Long CVs are translated in parallel chunks: faster, and each answer stays small.
+  // In copy-and-paste mode one prompt is easier for the user than several.
   const chunks: { id: string; text: string }[][] = [[]]
   let size = 0
   for (const i of items) {
-    if (size > 5000 && chunks[chunks.length - 1].length) {
+    if (!config.manual && size > 5000 && chunks[chunks.length - 1].length) {
       chunks.push([])
       size = 0
     }
@@ -210,7 +257,7 @@ export async function handleAiRequest(body: unknown): Promise<unknown> {
   const b = body as { task?: string } & Record<string, unknown>
   switch (b.task) {
     case 'status':
-      return { configured: config.configured(), model: config.model }
+      return { configured: config.configured(), model: config.model, manual: !!config.manual }
     case 'fix':
       return fixText(String(b.text ?? ''), (b.context ?? { kind: 'text' }) as FieldContext)
     case 'rephrase':
