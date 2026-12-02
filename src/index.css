@@ -646,7 +646,8 @@ code {
   margin: 0 0 12px;
   font-size: 18px;
 }
-.modal ol {
+.modal ol,
+.modal ul {
   padding-left: 20px;
   margin: 6px 0 10px;
 }
@@ -720,4 +721,8 @@ code {
     overflow: visible;
     min-height: 60vh;
   }
+}
+.chip.trim {
+  margin-left: 10px;
+  font-weight: 500;
 }

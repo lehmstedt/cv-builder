@@ -2,7 +2,7 @@
 
 Build a clean, ATS-friendly CV from your LinkedIn profile, keep it within a page limit, and export it to PDF.
 
-- **LinkedIn as the source of truth.** Import LinkedIn's own data export (zip or CSVs). Re-importing later updates everything you have not touched and keeps your edits, your order, hidden items and deletions. Every edited field has a "Revert to LinkedIn" link.
+- **LinkedIn as the source of truth.** Import the profile PDF from LinkedIn's "Save to PDF", or LinkedIn's full data export (zip or CSVs). Re-importing later updates everything you have not touched and keeps your edits, your order, hidden items and deletions. Every edited field has a "Revert to LinkedIn" link.
 - **Page limit with automatic fitting.** Pick 1, 2 or 3 pages. Font size, line spacing and margins are tuned automatically to use the space well while staying within the limit, and the CV is tightened to save a page when the last one would be nearly empty.
 - **What you see is what you export.** The preview is made of real pages, and the PDF is printed from those exact pages.
 - **Easy editing.** Click anything in the preview to jump to it. Drag ⠿ to reorder sections, items and skills. Hide items without deleting them. Undo/redo.
@@ -30,7 +30,10 @@ Every push to `main` deploys to https://lehmstedt.github.io/cv-builder/ (see `.g
 
 ## Getting your LinkedIn data
 
-LinkedIn has no public API to read your full profile, so the app uses LinkedIn's own export:
+LinkedIn has no public API to read your full profile, so the app uses LinkedIn's own exports. Either works:
+
+- **Profile PDF** (quickest): on your profile, **Resources/More → Save to PDF**, then drop `Profile.pdf` into **Import LinkedIn**. English and French profiles are supported. If a section comes out wrong and AI is enabled, tick "Read the PDF with AI".
+- **Data export** (most complete):
 
 1. LinkedIn → **Settings → Data privacy → Get a copy of your data**.
 2. Choose the profile files (Profile, Positions, Education, Skills, Languages, Certifications, Projects…) or everything.

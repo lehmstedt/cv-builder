@@ -23,6 +23,7 @@ export default function App() {
   const [dialog, setDialog] = useState<'import' | 'fix' | null>(null)
   const [aiState, setAiState] = useState<{ configured: boolean; model?: string } | null>(null)
   const [zoom, setZoom] = useState(0.8)
+  const [trimming, setTrimming] = useState(false)
   const paneRef = useRef<HTMLDivElement>(null)
   const fileRef = useRef<HTMLInputElement>(null)
 
@@ -63,6 +64,32 @@ export default function App() {
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
   }, [store])
+
+  // "Hide oldest jobs until it fits": hides one item per layout pass, oldest first.
+  useEffect(() => {
+    if (!trimming || !fit) return
+    if (!fit.overflow) {
+      setTrimming(false)
+      return
+    }
+    const exp = cv.sections.find((s) => s.kind === 'experience' && !s.hidden)
+    const visible = exp?.entries.filter((e) => !e.hidden) ?? []
+    const victim = [...visible].reverse().find((e, i) => !e.current && i < visible.length - 2)
+    if (!exp || !victim) {
+      setTrimming(false)
+      return
+    }
+    update(
+      (c) => ({
+        ...c,
+        sections: c.sections.map((s) =>
+          s.id === exp.id ? { ...s, entries: s.entries.map((e) => (e.id === victim.id ? { ...e, hidden: true } : e)) } : s,
+        ),
+      }),
+      'auto-trim',
+    )
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [fit, trimming])
 
   const setSettings = (patch: Partial<Settings>) => update((c) => ({ ...c, settings: { ...c.settings, ...patch } }))
 
@@ -198,6 +225,11 @@ export default function App() {
                 {fit.overflow
                   ? `Too long: needs ${fit.pageCount} pages at the most compact size (limit ${cv.settings.maxPages}). Hide or shorten some items.`
                   : `${fit.pageCount} of ${cv.settings.maxPages} page${cv.settings.maxPages > 1 ? 's' : ''} max · fits`}
+                {fit.overflow && (
+                  <button type="button" className="chip trim" onClick={() => setTrimming(true)} disabled={trimming}>
+                    Hide oldest jobs until it fits
+                  </button>
+                )}
               </span>
             )}
             <span className="hint">This preview is exactly what the PDF will look like.</span>
