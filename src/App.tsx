@@ -13,7 +13,7 @@ import { ManualAiDialog } from './components/ManualAiDialog'
 import { LANG_NAMES, dominantLang, foreignItems, localizeCV, type Lang } from './lib/i18n'
 import { mergeImport } from './lib/merge'
 import { STATIC_MODE, ai, getBrowserKey, setBrowserKey } from './lib/ai'
-import { sampleCV } from './sample'
+import { starterCV } from './starter'
 import { MM_TO_PX, PAGE_MM } from './themes'
 
 type Tab = 'content' | 'design' | 'ats'
@@ -73,7 +73,8 @@ export default function App() {
     return () => window.removeEventListener('keydown', onKey)
   }, [store])
 
-  // "Hide oldest jobs until it fits": hides one item per layout pass, oldest first.
+  // "Shorten oldest jobs until it fits": one change per layout pass. Oldest jobs first become
+  // one-liners under "Earlier experience"; only when all are compact do the oldest get hidden.
   useEffect(() => {
     if (!trimming || !fit) return
     if (!fit.overflow) {
@@ -82,16 +83,19 @@ export default function App() {
     }
     const exp = cv.sections.find((s) => s.kind === 'experience' && !s.hidden)
     const visible = exp?.entries.filter((e) => !e.hidden) ?? []
-    const victim = [...visible].reverse().find((e, i) => !e.current && i < visible.length - 2)
+    const oldestFirst = [...visible].reverse().filter((e, i) => !e.current && i < visible.length - 2)
+    const toCompact = oldestFirst.find((e) => !e.compact)
+    const victim = toCompact ?? oldestFirst[0]
     if (!exp || !victim) {
       setTrimming(false)
       return
     }
+    const patch = toCompact ? { compact: true } : { hidden: true }
     update(
       (c) => ({
         ...c,
         sections: c.sections.map((s) =>
-          s.id === exp.id ? { ...s, entries: s.entries.map((e) => (e.id === victim.id ? { ...e, hidden: true } : e)) } : s,
+          s.id === exp.id ? { ...s, entries: s.entries.map((e) => (e.id === victim.id ? { ...e, ...patch } : e)) } : s,
         ),
       }),
       'auto-trim',
@@ -196,9 +200,9 @@ export default function App() {
               </button>
               <button
                 type="button"
-                onClick={() => confirm('Replace the current CV with the example?') && replace(sampleCV(), null)}
+                onClick={() => confirm('Replace the current CV with your starter CV (October 2026)?') && replace(starterCV(), null)}
               >
-                Load example CV
+                Start again from my CV
               </button>
               {store.versions.length > 1 && (
                 <button
@@ -260,7 +264,7 @@ export default function App() {
                   : `${fit.pageCount} of ${cv.settings.maxPages} page${cv.settings.maxPages > 1 ? 's' : ''} max · fits`}
                 {fit.overflow && (
                   <button type="button" className="chip trim" onClick={() => setTrimming(true)} disabled={trimming}>
-                    Hide oldest jobs until it fits
+                    Shorten oldest jobs until it fits
                   </button>
                 )}
               </span>

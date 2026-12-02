@@ -30,6 +30,8 @@ export interface Entry {
   description: string
   url: string
   hidden: boolean
+  /** Shown as one line under "Earlier experience" to save space. */
+  compact?: boolean
 }
 
 export interface Tag {

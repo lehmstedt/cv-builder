@@ -84,7 +84,7 @@ export function Editor({ cv, source, update, aiEnabled, target }: Props) {
     update((cv) => ({ ...cv, profile: { ...cv.profile, [k]: v } }), `profile.${k}`)
 
   const missingKinds = (Object.keys(SECTION_DEFAULTS) as SectionKind[]).filter(
-    (k) => k === 'custom' || !cv.sections.some((s) => s.kind === k),
+    (k) => k === 'custom' || k === 'skills' || !cv.sections.some((s) => s.kind === k),
   )
 
   return (
@@ -421,6 +421,12 @@ function EntryCard({
           <Field label="Location" value={e.location} onChange={f('location')} source={src?.location} />
           <Field label="Link" value={e.url} onChange={f('url')} source={src?.url} />
         </div>
+        {kind !== 'skills' && (
+          <label className="check compact-toggle">
+            <input type="checkbox" checked={!!e.compact} onChange={(ev) => set((x) => ({ ...x, compact: ev.target.checked }))} />
+            Compact: one line under “Earlier experience”
+          </label>
+        )}
         <AiTextField
           label="Description"
           multiline

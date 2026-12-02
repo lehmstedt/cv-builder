@@ -1,6 +1,7 @@
 import type { CV } from '../types'
 import { SECTION_TITLES } from '../lib/i18n'
 import type { FitInfo } from './Preview'
+import { getTheme } from '../themes'
 
 type Level = 'ok' | 'warn' | 'info'
 interface Check {
@@ -93,6 +94,11 @@ export function atsChecks(cv: CV, fit: FitInfo | null): Check[] {
   if (fit?.overflow)
     out.push({ level: 'warn', text: 'Content does not fit the page limit: hide or shorten some items, or allow one more page.' })
 
+  if (getTheme(cv.settings.theme).layout === 'sidebar')
+    out.push({
+      level: 'info',
+      text: 'Two-column style: the PDF text reads the left column first, then the right one, which modern ATS handle well. For very old systems or online forms that ask for a plain CV, a single-column style is the safest.',
+    })
   out.push({
     level: 'info',
     text: 'Tip: reuse the exact words from the job ad (job title, skills, tools) where they truly apply to you.',

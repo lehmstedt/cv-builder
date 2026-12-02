@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { fitDensity, paginate } from '../paginate'
+import { fitDensity, paginate, paginateSidebar } from '../paginate'
 
 const b = (height: number, keepWithNext = false) => ({ height, keepWithNext })
 
@@ -43,5 +43,21 @@ describe('fitDensity', () => {
     const r = fitDensity(layout(300), 2)
     expect(r.overflow).toBe(true)
     expect(r.pages.length).toBe(4) // 10 blocks of 30px, 3 per page
+  })
+})
+
+describe('paginateSidebar', () => {
+  const m = (area: 'header' | 'side' | 'main', h: number, keepWithNext = false) => ({ area, keepWithNext, side: h, main: h, full: h / 2 })
+  it('puts the sidebar in the left column of page 1 and the rest of the flow on later pages', () => {
+    const blocks = [m('header', 20), m('side', 30, true), m('side', 30), m('main', 10, true), m('main', 50), m('main', 50)]
+    const pages = paginateSidebar(blocks, 100)
+    expect(pages[0]).toEqual({ header: 0, side: [1, 2], main: [3, 4], columns: true })
+    expect(pages[1]).toEqual({ header: null, side: [], main: [5], columns: false })
+  })
+  it('moves sidebar blocks that do not fit into the main flow', () => {
+    const blocks = [m('header', 20), m('side', 50), m('side', 50), m('main', 10)]
+    const pages = paginateSidebar(blocks, 100)
+    expect(pages[0].side).toEqual([1])
+    expect(pages.flatMap((p) => p.main)).toEqual([3, 2])
   })
 })

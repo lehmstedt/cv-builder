@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import type { CV } from './types'
 import type { Lang } from './lib/i18n'
-import { sampleCV } from './sample'
+import { starterCV } from './starter'
 
 const STORAGE_KEY = 'cv-builder:v2'
 const OLD_STORAGE_KEY = 'cv-builder:v1'
@@ -25,7 +25,7 @@ interface State extends Persisted {
 }
 
 function load(): State {
-  let persisted: Persisted = { lang: 'en', docs: { en: { cv: sampleCV(), source: null } } }
+  let persisted: Persisted = { lang: 'en', docs: { en: { cv: starterCV(), source: null } } }
   try {
     const raw = localStorage.getItem(STORAGE_KEY)
     const old = localStorage.getItem(OLD_STORAGE_KEY)

@@ -13,12 +13,29 @@ export interface Theme {
   spacing: Range
   margin: Range
   defaultAccent: string
+  /** Two columns on the first page (details left, experience right). */
+  layout?: 'single' | 'sidebar'
+  /** Sidebar width and gap, in mm. */
+  sidebar?: { width: number; gap: number }
 }
 
-// Every theme is a single text column in natural reading order, uses web
-// fonts with real text (no images, no icons-as-text) and standard headings,
-// which is what applicant tracking systems (ATS) parse best.
+// Every theme uses real text (no images, no icons-as-text), standard headings
+// and a natural reading order, which is what applicant tracking systems (ATS)
+// parse best. Single-column themes are the safest; the Sidebar theme exports
+// the left column first, then the right one (never interleaved).
 export const THEMES: Theme[] = [
+  {
+    id: 'sidebar',
+    name: 'Sidebar',
+    description: 'Two columns: contact, profile, skills and education on the left, experience on the right.',
+    fontSize: { min: 8.2, max: 10.4 },
+    lineHeight: { min: 1.14, max: 1.34 },
+    spacing: { min: 1.5, max: 6 },
+    margin: { min: 9, max: 16 },
+    defaultAccent: '#1f3864',
+    layout: 'sidebar',
+    sidebar: { width: 50, gap: 7 },
+  },
   {
     id: 'modern',
     name: 'Modern',
@@ -71,7 +88,7 @@ export const THEMES: Theme[] = [
   },
 ]
 
-export const ACCENTS = ['#2463eb', '#0f766e', '#15803d', '#9f1239', '#b45309', '#6d28d9', '#334155', '#111827']
+export const ACCENTS = ['#1f3864', '#2463eb', '#0f766e', '#15803d', '#9f1239', '#b45309', '#6d28d9', '#334155', '#111827']
 
 export function getTheme(id: string): Theme {
   return THEMES.find((t) => t.id === id) ?? THEMES[0]
