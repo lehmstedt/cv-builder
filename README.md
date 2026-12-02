@@ -24,6 +24,10 @@ npm run dev                          # http://localhost:5173
 
 The API key stays on the local server (`/api/ai`); the browser never sees it. Set `CV_AI_MODEL` to use a different Claude model (default `claude-opus-5-5`).
 
+## Online version (GitHub Pages)
+
+Every push to `main` deploys to https://lehmstedt.github.io/cv-builder/ (see `.github/workflows/pages.yml`). Pages only hosts static files, so there the AI features call Claude directly from your browser with your own Anthropic API key: click **AI key** in the top bar. The key is stored only in that browser's localStorage and sent only to api.anthropic.com. Everything else (import, editing, PDF export) needs no key.
+
 ## Getting your LinkedIn data
 
 LinkedIn has no public API to read your full profile, so the app uses LinkedIn's own export:

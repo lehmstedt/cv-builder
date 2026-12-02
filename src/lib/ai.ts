@@ -8,7 +8,62 @@ export interface FieldContext {
   label?: string
 }
 
+/**
+ * On GitHub Pages there is no server, so the app calls Claude straight from
+ * the browser with the user's own API key, kept only in this browser.
+ */
+export const STATIC_MODE = import.meta.env.VITE_STATIC === 'true'
+const KEY_STORAGE = 'cv-builder:anthropic-api-key'
+
+export function getBrowserKey(): string {
+  try {
+    return localStorage.getItem(KEY_STORAGE) ?? ''
+  } catch {
+    return ''
+  }
+}
+export function setBrowserKey(key: string) {
+  try {
+    if (key) localStorage.setItem(KEY_STORAGE, key)
+    else localStorage.removeItem(KEY_STORAGE)
+  } catch {
+    // storage blocked: key is lost on reload
+  }
+  browserCore = null
+}
+
+let browserCore: Promise<(body: unknown) => Promise<unknown>> | null = null
+function browserHandler() {
+  browserCore ??= (async () => {
+    const [{ default: Anthropic }, core] = await Promise.all([import('@anthropic-ai/sdk'), import('./aiCore')])
+    const key = getBrowserKey()
+    let client: InstanceType<typeof Anthropic> | null = null
+    core.configureAi({
+      client: () => (client ??= new Anthropic({ apiKey: key, dangerouslyAllowBrowser: true })),
+      model: 'claude-opus-5-5',
+      configured: () => !!key,
+    })
+    return core.handleAiRequest
+  })()
+  return browserCore
+}
+
+function friendlyError(e: unknown): Error {
+  const status = (e as { status?: number }).status
+  if (status === 401) return new Error('Your Anthropic API key was rejected. Check it under "AI key".')
+  if (status === 429) return new Error('AI rate limit reached, try again shortly.')
+  return e instanceof Error ? e : new Error(String(e))
+}
+
 async function post<T>(body: unknown): Promise<T> {
+  if (STATIC_MODE) {
+    try {
+      const handle = await browserHandler()
+      return (await handle(body)) as T
+    } catch (e) {
+      throw friendlyError(e)
+    }
+  }
   const res = await fetch('/api/ai', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },

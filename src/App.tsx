@@ -8,7 +8,7 @@ import { AtsPanel, atsChecks } from './components/AtsPanel'
 import { ImportDialog } from './components/ImportDialog'
 import { FixAllDialog } from './components/FixAllDialog'
 import { mergeImport } from './lib/merge'
-import { ai } from './lib/ai'
+import { STATIC_MODE, ai, getBrowserKey, setBrowserKey } from './lib/ai'
 import { sampleCV } from './sample'
 import { MM_TO_PX, PAGE_MM } from './themes'
 
@@ -26,10 +26,14 @@ export default function App() {
   const paneRef = useRef<HTMLDivElement>(null)
   const fileRef = useRef<HTMLInputElement>(null)
 
-  useEffect(() => {
-    ai.status()
+  const [keyDialog, setKeyDialog] = useState(false)
+  const refreshAi = () =>
+    ai
+      .status()
       .then(setAiState)
       .catch(() => setAiState({ configured: false }))
+  useEffect(() => {
+    refreshAi()
   }, [])
   const aiEnabled = !!aiState?.configured
 
@@ -109,10 +113,15 @@ export default function App() {
             type="button"
             onClick={() => setDialog('fix')}
             disabled={!aiEnabled}
-            title={aiEnabled ? 'Proofread the whole CV' : 'AI is not configured: start the app with ANTHROPIC_API_KEY'}
+            title={aiEnabled ? 'Proofread the whole CV' : 'AI is not configured'}
           >
             ✓ Proofread all
           </button>
+          {STATIC_MODE && (
+            <button type="button" onClick={() => setKeyDialog(true)} title="Your Anthropic API key for AI features">
+              ⚿ AI key
+            </button>
+          )}
           <span className="divider" />
           <button type="button" onClick={store.undo} disabled={!store.canUndo} title="Undo (Ctrl+Z)">
             ↶
@@ -159,7 +168,20 @@ export default function App() {
           </nav>
           {aiState && !aiEnabled && tab === 'content' && (
             <div className="notice">
-              AI proofreading and rephrasing are off. Start the app with <code>ANTHROPIC_API_KEY</code> set to turn them on.
+              {STATIC_MODE ? (
+                <>
+                  AI proofreading and rephrasing are off.{' '}
+                  <button type="button" className="link" onClick={() => setKeyDialog(true)}>
+                    Add your Anthropic API key
+                  </button>{' '}
+                  to turn them on.
+                </>
+              ) : (
+                <>
+                  AI proofreading and rephrasing are off. Start the app with <code>ANTHROPIC_API_KEY</code> set to turn them
+                  on.
+                </>
+              )}
             </div>
           )}
           <div className="sidebar-body">
@@ -205,7 +227,54 @@ export default function App() {
           }}
         />
       )}
+      {keyDialog && (
+        <KeyDialog
+          onClose={() => setKeyDialog(false)}
+          onSave={(k) => {
+            setBrowserKey(k)
+            setKeyDialog(false)
+            refreshAi()
+          }}
+        />
+      )}
       {dialog === 'fix' && <FixAllDialog cv={cv} onApply={(fn) => update(fn)} onClose={() => setDialog(null)} />}
+    </div>
+  )
+}
+
+function KeyDialog({ onClose, onSave }: { onClose: () => void; onSave: (key: string) => void }) {
+  const [key, setKey] = useState(getBrowserKey)
+  return (
+    <div className="modal-backdrop" onClick={onClose}>
+      <form
+        className="modal"
+        onClick={(e) => e.stopPropagation()}
+        onSubmit={(e) => {
+          e.preventDefault()
+          onSave(key.trim())
+        }}
+      >
+        <h2>Anthropic API key</h2>
+        <p className="hint">
+          AI proofreading, rephrasing and profile-text import call Claude directly from your browser with your own key. The
+          key is stored only in this browser and sent only to api.anthropic.com. Create one at console.anthropic.com → API
+          keys. Usage is billed to your Anthropic account.
+        </p>
+        <input type="password" value={key} onChange={(e) => setKey(e.target.value)} placeholder="sk-ant-…" autoFocus />
+        <div className="modal-actions">
+          {getBrowserKey() && (
+            <button type="button" onClick={() => onSave('')}>
+              Remove key
+            </button>
+          )}
+          <button type="button" onClick={onClose}>
+            Cancel
+          </button>
+          <button type="submit" className="primary">
+            Save
+          </button>
+        </div>
+      </form>
     </div>
   )
 }

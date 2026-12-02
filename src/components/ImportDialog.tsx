@@ -92,7 +92,7 @@ export function ImportDialog({ current, hasSource, aiEnabled, onImport, onClose 
           <button type="button" className="primary" disabled={!aiEnabled || busy || text.trim().length < 40} onClick={fromText}>
             {busy ? 'Reading…' : 'Import pasted text'}
           </button>
-          {!aiEnabled && <div className="hint">Needs AI: start the app with ANTHROPIC_API_KEY set.</div>}
+          {!aiEnabled && <div className="hint">Needs AI: add an Anthropic API key first.</div>}
         </section>
 
         {error && <div className="error">{error}</div>}
