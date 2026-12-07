@@ -14,6 +14,8 @@ import { LANG_NAMES, dominantLang, foreignItems, localizeCV, type Lang } from '.
 import { mergeImport } from './lib/merge'
 import { STATIC_MODE, ai, getBrowserKey, setBrowserKey } from './lib/ai'
 import { starterCV } from './starter'
+import { autoFixCv } from './lib/ats'
+import { TextRoundTripDialog } from './components/TextRoundTripDialog'
 import { MM_TO_PX, PAGE_MM } from './themes'
 
 type Tab = 'content' | 'design' | 'ats'
@@ -27,7 +29,7 @@ export default function App() {
   const [tab, setTab] = useState<Tab>('content')
   const [fit, setFit] = useState<FitInfo | null>(null)
   const [target, setTarget] = useState<EditorTarget | null>(null)
-  const [dialog, setDialog] = useState<'import' | 'fix' | null>(null)
+  const [dialog, setDialog] = useState<'import' | 'fix' | 'text' | null>(null)
   const [aiState, setAiState] = useState<{ configured: boolean; model?: string; manual?: boolean } | null>(null)
   const [zoom, setZoom] = useState(0.8)
   const [trimming, setTrimming] = useState(false)
@@ -73,24 +75,25 @@ export default function App() {
     return () => window.removeEventListener('keydown', onKey)
   }, [store])
 
-  // "Shorten oldest jobs until it fits": one change per layout pass. Oldest jobs first become
-  // one-liners under "Earlier experience"; only when all are compact do the oldest get hidden.
+  // Opinionated ATS fixes run on their own: standard headings, no emojis.
   useEffect(() => {
-    if (!trimming || !fit) return
-    if (!fit.overflow) {
-      setTrimming(false)
-      return
-    }
+    if (autoFixCv(cv) !== cv) update((c) => autoFixCv(c), 'ats-auto')
+  }, [cv, update])
+
+  // Over the page limit, the oldest jobs (never the two most recent) automatically become
+  // one-liners under "Earlier experience". "Shorten oldest jobs" also hides them once all are compact.
+  useEffect(() => {
+    if (!fit || document.fonts?.status === 'loading') return
     const exp = cv.sections.find((s) => s.kind === 'experience' && !s.hidden)
     const visible = exp?.entries.filter((e) => !e.hidden) ?? []
     const oldestFirst = [...visible].reverse().filter((e, i) => !e.current && i < visible.length - 2)
     const toCompact = oldestFirst.find((e) => !e.compact)
-    const victim = toCompact ?? oldestFirst[0]
+    const victim = fit.overflow ? (toCompact ?? (trimming ? oldestFirst[0] : undefined)) : undefined
     if (!exp || !victim) {
-      setTrimming(false)
+      if (trimming) setTrimming(false)
       return
     }
-    const patch = toCompact ? { compact: true } : { hidden: true }
+    const patch = victim === toCompact ? { compact: true } : { hidden: true }
     update(
       (c) => ({
         ...c,
@@ -168,6 +171,9 @@ export default function App() {
         <div className="topbar-actions">
           <button type="button" onClick={() => setDialog('import')}>
             ⇪ Import LinkedIn
+          </button>
+          <button type="button" onClick={() => setDialog('text')} title="Copy the CV text to a Claude chat and paste the edited text back">
+            ⇄ Edit text in Claude
           </button>
           <button
             type="button"
@@ -340,6 +346,7 @@ export default function App() {
           }}
         />
       )}
+      {dialog === 'text' && <TextRoundTripDialog cv={cv} onApply={(next) => update(() => next)} onClose={() => setDialog(null)} />}
       {dialog === 'fix' && (
         <FixAllDialog cv={cv} language={languageName} onApply={(fn) => update(fn)} onClose={() => setDialog(null)} />
       )}

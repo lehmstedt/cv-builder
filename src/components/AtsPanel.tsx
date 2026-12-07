@@ -2,6 +2,7 @@ import { useState } from 'react'
 import type { CV, Profile, SectionKind } from '../types'
 import { SECTION_TITLES } from '../lib/i18n'
 import { newSection } from '../lib/model'
+import { STANDARD_HEADINGS, removePictograms } from '../lib/ats'
 import type { FitInfo } from './Preview'
 import { getTheme } from '../themes'
 
@@ -28,20 +29,6 @@ interface Check {
   fixes?: Fix[]
 }
 
-const PICTO = /[\p{Extended_Pictographic}\u{FE0F}\u{200D}]/gu
-const stripPicto = (t: string) => t.replace(PICTO, '').replace(/ {2,}/g, ' ').replace(/^ +| +$/gm, '')
-
-/** Removes emojis and pictograms from every text of the CV. */
-function removePictograms(cv: CV): CV {
-  const walk = (v: unknown): unknown => {
-    if (typeof v === 'string') return stripPicto(v)
-    if (Array.isArray(v)) return v.map(walk)
-    if (v && typeof v === 'object') return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, k === 'id' ? x : walk(x)]))
-    return v
-  }
-  return { ...cv, profile: walk(cv.profile) as Profile, sections: walk(cv.sections) as CV['sections'] }
-}
-
 /** Shows the first hidden section of this kind, or adds a new one. */
 function showOrAdd(cv: CV, kind: SectionKind): CV {
   const hidden = cv.sections.find((s) => s.kind === kind)
@@ -50,42 +37,6 @@ function showOrAdd(cv: CV, kind: SectionKind): CV {
   s.title = SECTION_TITLES[cv.settings.language ?? 'en'][kind]
   return { ...cv, sections: [...cv.sections, s] }
 }
-
-const STANDARD_HEADINGS = new Set(
-  [
-    ...Object.values(SECTION_TITLES.en),
-    ...Object.values(SECTION_TITLES.fr),
-    'Professional Experience',
-    'Work Experience',
-    'Employment History',
-    'Profile',
-    'Professional Summary',
-    'About',
-    'Technical Skills',
-    'Key Skills',
-    'Core Competencies',
-    'Awards',
-    'Licenses & Certifications',
-    'Expérience',
-    'Expérience professionnelle',
-    'Formation',
-    'Compétences',
-    'Langues',
-    'Projets',
-    'Certifications',
-    'Résumé',
-    'Profil',
-    'Bénévolat',
-    'Berufserfahrung',
-    'Ausbildung',
-    'Kenntnisse',
-    'Sprachen',
-    'Experiencia',
-    'Educación',
-    'Habilidades',
-    'Idiomas',
-  ].map((h) => h.toLowerCase()),
-)
 
 /** Checks that help the CV survive applicant tracking systems (ATS), each with a proposed fix. */
 export function atsChecks(cv: CV, fit: FitInfo | null): Check[] {
@@ -98,6 +49,10 @@ export function atsChecks(cv: CV, fit: FitInfo | null): Check[] {
   const exp = visible.find((s) => s.kind === 'experience')
   const currentJob = exp?.entries.find((e) => !e.hidden && e.current) ?? exp?.entries.find((e) => !e.hidden)
 
+  out.push({
+    level: 'ok',
+    text: 'Fixed automatically: standard section headings, no emojis, and the oldest jobs become one-liners when the CV is over the page limit.',
+  })
   out.push({
     level: 'ok',
     text: sidebar
